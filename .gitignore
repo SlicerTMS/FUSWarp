@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# ernie head model (scripts/download_ernie.sh) and large run outputs
+data/
+work/
+
+# the MATLAB script and its outputs are not distributed (see matlab/README.md)
+matlab/*.m
+matlab/out_*

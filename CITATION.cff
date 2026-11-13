@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+title: "k-Wave (MATLAB) versus LIFUWarp: transcranial ultrasound simulation comparison"
+authors:
+  - family-names: Ning
+    given-names: Lipeng
+  - family-names: Young
+    given-names: Michael
+  - family-names: Pieper
+    given-names: Steve
+license: Apache-2.0
+version: 0.1.0
+date-released: 2026-11-13
