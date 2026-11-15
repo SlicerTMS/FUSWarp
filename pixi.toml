@@ -1,0 +1,28 @@
+[workspace]
+authors = ["Lipeng Ning", "Michael Young", "Steve Pieper"]
+channels = ["conda-forge"]
+name = "FUSWarp"
+platforms = ["linux-64", "osx-arm64"]
+version = "0.1.0"
+
+[tasks]
+test = "pytest -v"
+results = "bash scripts/make_results.sh"
+report = "python benchmarks/report/build_report.py"
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=1.26,<2"
+scipy = ">=1.11"
+xarray = "*"
+pytest = ">=8"
+pip = "*"
+matplotlib = ">=3.8"
+h5py = "*"
+nibabel = "*"
+pillow = "*"
+reportlab = "*"
+
+[pypi-dependencies]
+warp-lang = ">=1.9"
+fuswarp = { path = ".", editable = true }

@@ -8,6 +8,9 @@ __pycache__/
 data/
 work/
 
-# the MATLAB script and its outputs are not distributed (see matlab/README.md)
-matlab/*.m
-matlab/out_*
+# the MATLAB script and its outputs are not distributed (see benchmarks/matlab/README.md)
+benchmarks/matlab/kwave_*.m
+benchmarks/matlab/out_*
+
+# the mSOUND toolbox (GPL-3, scripts/download_msound.sh)
+ext/

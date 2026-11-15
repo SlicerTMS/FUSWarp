@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from lifuwarp.fdtd_warp import Drive, WarpAcousticSolver, focal_intensity_objective
-from lifuwarp.geometry import Grid, SourceGeometry, flat_matrix_array
+from fuswarp.fdtd_warp import Drive, WarpAcousticSolver, focal_intensity_objective
+from fuswarp.geometry import Grid, SourceGeometry, flat_matrix_array
 
 F = 500e3
 C0 = 1500.0
@@ -47,7 +47,9 @@ def test_objective_matches_forward(setup):
 def test_delay_and_amplitude_gradients(setup, i):
     s, c, drive, probes, obj, J0, g = setup
     e = np.eye(4)[i]
-    fd_tau = _fd(lambda h: _J(s, obj, drive, probes, delays=drive.delays + h * e), 2e-9)
+    # 10 ns (0.5 % of a period): truncation error ~2e-4, while the float32 objective's run-to-run noise (atomic adds
+    # in the source scatter) stays well below the tolerance; 2 ns made the reference itself vary by ~0.1 %
+    fd_tau = _fd(lambda h: _J(s, obj, drive, probes, delays=drive.delays + h * e), 1e-8)
     fd_amp = _fd(lambda h: _J(s, obj, drive, probes, amplitudes=drive.amplitudes + h * e), 1e-2)
     assert g["delays"][i] == pytest.approx(fd_tau, rel=2e-3)
     assert g["amplitudes"][i] == pytest.approx(fd_amp, rel=2e-3)

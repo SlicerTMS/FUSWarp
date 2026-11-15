@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from lifuwarp.fdtd_warp import Drive, WarpAcousticSolver
-from lifuwarp.geometry import Grid, SourceGeometry, flat_matrix_array
-from lifuwarp.reciprocity import drive_to_complex, rayleigh_transfer
+from fuswarp.fdtd_warp import Drive, WarpAcousticSolver
+from fuswarp.geometry import Grid, SourceGeometry, flat_matrix_array
+from fuswarp.reciprocity import drive_to_complex, rayleigh_transfer
 
 F = 500e3
 C = 1500.0

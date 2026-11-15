@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software or its results, please cite it as below."
-title: "k-Wave (MATLAB) versus LIFUWarp: transcranial ultrasound simulation comparison"
+title: "FUSWarp: differentiable transcranial focused-ultrasound simulation using Nvidia Warp"
+abstract: "A GPU finite-difference acoustic solver with adjoint gradients, compared with MATLAB k-Wave and mSOUND on the SimNIBS ernie head."
 authors:
   - family-names: Ning
     given-names: Lipeng
@@ -8,6 +9,7 @@ authors:
     given-names: Michael
   - family-names: Pieper
     given-names: Steve
+repository-code: "https://github.com/LipengNing/FUSWarp"
 license: Apache-2.0
 version: 0.1.0
-date-released: 2026-11-13
+date-released: 2026-11-14
