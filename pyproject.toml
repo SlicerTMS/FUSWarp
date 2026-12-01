@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Differentiable transcranial focused-ultrasound simulation using Nvidia Warp"
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 authors = [
     { name = "Lipeng Ning" },
@@ -48,9 +49,9 @@ test = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/LipengNing/FUSWarp"
-Repository = "https://github.com/LipengNing/FUSWarp"
-Issues = "https://github.com/LipengNing/FUSWarp/issues"
+Homepage = "https://github.com/SlicerTMS/FUSWarp"
+Repository = "https://github.com/SlicerTMS/FUSWarp"
+Issues = "https://github.com/SlicerTMS/FUSWarp/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fuswarp"]

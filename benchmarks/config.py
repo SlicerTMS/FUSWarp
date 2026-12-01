@@ -6,6 +6,8 @@
                   (the script writes out_Connectome1007_<tag>/p_rms.mat next to itself)
     MSOUND_PATH   the mSOUND toolbox (GPL-3, not included)            default: ext/mSOUND
     FUSWARP_TMP   large temporary files                               default: work/tmp
+    BABEL_PYTHON  Python with BabelViscoFDTD and CuPy (babel_run.py)   default: python
+    BABEL_GPU     part of the CUDA device name BabelViscoFDTD selects default: the first device
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ WORK = Path(os.environ.get("FUSWARP_WORK", ROOT / "work"))
 KWAVE_OUT = Path(os.environ.get("KWAVE_OUT", BENCH / "matlab"))
 TMP = Path(os.environ.get("FUSWARP_TMP", WORK / "tmp"))
 MSOUND_PATH = Path(os.environ.get("MSOUND_PATH", ROOT / "ext" / "mSOUND"))
+BABEL_PYTHON = os.environ.get("BABEL_PYTHON", "python")
 RESULTS = BENCH / "results"  # small results kept in git: summaries and figures
 FIGS = RESULTS / "figures"
 
@@ -26,6 +29,7 @@ STANDIN = WORK / "standin_ernie"  # ernie porosity volume in the beam frame of t
 WARP_OUT = WORK / "out_ernie_warp"  # FUSWarp runs (warp_ernie.py)
 EXACT_OUT = WORK / "out_ernie_exact"  # exact free field (exact_ernie.py)
 MSOUND_OUT = WORK / "out_ernie_msound"  # mSOUND runs (msound_ernie.py)
+BABEL_OUT = WORK / "out_ernie_babel"  # BabelViscoFDTD runs (babel_ernie.py)
 POSE_OUT = WORK / "out_ernie_pose"  # pose optimisation (pose_ernie.py)
 SUMMARY = RESULTS / "ernie_summary.json"  # analyze_ernie.py
 POSE_RESULTS = RESULTS / "pose"  # pose.json, summary.json, unbounded.json (pose_ernie.py)

@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software or its results, please cite it as below."
 title: "FUSWarp: differentiable transcranial focused-ultrasound simulation using Nvidia Warp"
-abstract: "A GPU finite-difference acoustic solver with adjoint gradients, compared with MATLAB k-Wave and mSOUND on the SimNIBS ernie head."
+abstract: "A GPU finite-difference acoustic solver with adjoint gradients, developed based on TMSWarp, compared with MATLAB k-Wave, mSOUND and BabelViscoFDTD (BabelBrain) on the SimNIBS ernie head."
 authors:
   - family-names: Ning
     given-names: Lipeng
@@ -9,7 +9,27 @@ authors:
     given-names: Michael
   - family-names: Pieper
     given-names: Steve
-repository-code: "https://github.com/LipengNing/FUSWarp"
+repository-code: "https://github.com/SlicerTMS/FUSWarp"
 license: Apache-2.0
 version: 0.1.0
 date-released: 2026-11-14
+references:
+  - type: software
+    title: "TMSWarp"
+    authors:
+      - family-names: Pieper
+        given-names: Steve
+    repository-code: "https://github.com/pieper/TMSWarp"
+    license: Apache-2.0
+  - type: article
+    title: "BabelBrain: An Open-Source Application for Prospective Modeling of Transcranial Focused Ultrasound for Neuromodulation Applications"
+    authors:
+      - family-names: Pichardo
+        given-names: Samuel
+    journal: "IEEE Transactions on Ultrasonics, Ferroelectrics, and Frequency Control"
+    volume: 70
+    issue: 7
+    start: 587
+    end: 599
+    year: 2023
+    doi: "10.1109/TUFFC.2023.3274046"

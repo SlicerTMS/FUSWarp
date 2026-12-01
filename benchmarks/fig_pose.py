@@ -1,4 +1,4 @@
-"""Figure of the pose-optimisation example (pose_ernie.py) -> benchmarks/results/figures/fig6_pose_fields.png
+"""Figure of the pose-optimisation example (pose_ernie.py) -> benchmarks/results/figures/fig5_pose_fields.png
 
     python benchmarks/fig_pose.py
 """
@@ -37,42 +37,46 @@ def panel(ax, d, axis, value, ra, rb, title, vmax=0.85):
 
 
 def fig_fields():
-    """Coronal planes through the VIM: FUSWarp (left), k-Wave MATLAB (middle) and mSOUND (right) run at the same
+    """Coronal planes through the VIM: FUSWarp, k-Wave MATLAB, mSOUND and BabelViscoFDTD (columns) run at the same
     pose."""
     S = json.loads((PE.RES / "summary.json").read_text())
     COR = ((-105.0, 45.0), (-40.0, 62.0))
     titles = {
-        ("script", "wp"): "FUSWarp, initial placement",
-        ("script", "kw"): "k-Wave MATLAB, initial placement",
-        ("local", "wp"): "FUSWarp, local optimum",
-        ("local", "kw"): "k-Wave MATLAB at the FUSWarp\nlocal optimum",
-        ("glob", "wp"): "FUSWarp, global optimum",
-        ("glob", "kw"): "k-Wave MATLAB at the FUSWarp\nglobal optimum",
-        ("script", "ms"): "mSOUND, initial placement",
-        ("local", "ms"): "mSOUND at the FUSWarp\nlocal optimum",
-        ("glob", "ms"): "mSOUND at the FUSWarp\nglobal optimum",
+        ("script", "wp"): "FUSWarp,\ninitial placement",
+        ("script", "kw"): "k-Wave MATLAB,\ninitial placement",
+        ("script", "ms"): "mSOUND,\ninitial placement",
+        ("script", "bb"): "BabelViscoFDTD,\ninitial placement",
+        ("local", "wp"): "FUSWarp,\nlocal optimum",
+        ("local", "kw"): "k-Wave at the\nFUSWarp local optimum",
+        ("local", "ms"): "mSOUND at the\nFUSWarp local optimum",
+        ("local", "bb"): "BabelViscoFDTD at the\nFUSWarp local optimum",
+        ("glob", "wp"): "FUSWarp,\nglobal optimum",
+        ("glob", "kw"): "k-Wave at the\nFUSWarp global optimum",
+        ("glob", "ms"): "mSOUND at the\nFUSWarp global optimum",
+        ("glob", "bb"): "BabelViscoFDTD at the\nFUSWarp global optimum",
     }
-    f, axs = plt.subplots(3, 3, figsize=(7.4, 6.6), constrained_layout=True)
+    cols = ("wp", "kw", "ms", "bb")
+    f, axs = plt.subplots(3, len(cols), figsize=(7.4, 5.4), constrained_layout=True)
     for r, pose in enumerate(PE.POSES):
-        for c, s in enumerate(("wp", "kw", "ms")):
+        for c, s in enumerate(cols):
             ax = axs[r, c]
             d = PE.load_run(pose, s)
-            lab = "abcdefghi"[3 * r + c]
+            lab = "abcdefghijkl"[len(cols) * r + c]
             t = titles[(pose, s)]
             if d is None or s not in S[pose]:
                 ax.text(0.5, 0.5, "not run yet", ha="center", va="center", transform=ax.transAxes)
                 ax.set_title(f"({lab}) {t}", fontsize=8)
                 continue
-            sep = " " if "\n" in t else "\n"
+            sep = "\n"
             panel(ax, d, 1, FE.TGT_S[1], *COR, f"({lab}) {t}:{sep}VIM {S[pose][s]['target']:.2f}")
-            ax.title.set_fontsize(8)
+            ax.title.set_fontsize(7)
             if c:
                 ax.set_ylabel("")
             if r < 2:
                 ax.set_xlabel("")
     sm = plt.cm.ScalarMappable(cmap="inferno", norm=plt.Normalize(0, 0.85))
     f.colorbar(sm, ax=axs, shrink=0.4, label="p_rms ÷ free-field focal peak", location="right")
-    f.savefig(FE.FIGS / "fig6_pose_fields.png", dpi=200)
+    f.savefig(FE.FIGS / "fig5_pose_fields.png", dpi=200)
     plt.close(f)
 
 

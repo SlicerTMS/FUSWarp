@@ -1,0 +1,42 @@
+[
+ {
+  "steps_per_period": 45,
+  "alpha_Np_m": 4.243950048183658,
+  "phase_speed": 1546.2128640240887,
+  "medium": "brain",
+  "c": 1546.3,
+  "rho": 1046.0,
+  "alpha_nominal_Np_m": 4.2355,
+  "QCorrection": 1.0
+ },
+ {
+  "steps_per_period": 95,
+  "alpha_Np_m": 33.26288228176526,
+  "phase_speed": 3515.2960602787753,
+  "medium": "bone",
+  "c": 3514.9,
+  "rho": 1908.0,
+  "alpha_nominal_Np_m": 33.965,
+  "QCorrection": 1.0
+ },
+ {
+  "steps_per_period": 95,
+  "alpha_Np_m": 10.983905307055215,
+  "phase_speed": 3515.258573688813,
+  "medium": "bone",
+  "c": 3514.9,
+  "rho": 1908.0,
+  "alpha_nominal_Np_m": 33.965,
+  "QCorrection": 3.0
+ },
+ {
+  "steps_per_period": 90,
+  "alpha_Np_m": -0.003979702837151298,
+  "phase_speed": 3515.490578280164,
+  "medium": "bone, lossless",
+  "c": 3514.9,
+  "rho": 1908.0,
+  "alpha_nominal_Np_m": 0.0,
+  "QCorrection": 1.0
+ }
+]

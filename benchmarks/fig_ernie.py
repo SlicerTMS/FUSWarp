@@ -25,7 +25,7 @@ APEX_S, APEX_V = np.array(SET["apex_subject_mm"]), np.array(SET["apex_vol_mm"])
 TGT = np.array(SET["target_vol_mm"])
 TGT_S = np.array(SET["target_subject_mm"])
 ROC, AP = 80.0, 61.0
-KW_C, WP_C, MS_C, EX_C = "#1f5fa8", "#d1495b", "#7b3fa0", "#222222"
+KW_C, WP_C, MS_C, BB_C, EX_C = "#1f5fa8", "#d1495b", "#7b3fa0", "#e08a00", "#222222"
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9, "axes.labelsize": 8.5, "legend.fontsize": 7.5,
                      "figure.dpi": 100})
 
@@ -179,13 +179,15 @@ def fig_setup():
 
 
 GRIDS = ("0.35", "0.25", "0.2")
-ROWS = (("kw", "k-Wave MATLAB"), ("wp", "FUSWarp"), ("ms", "mSOUND"))
+ROWS = (("kw", "k-Wave MATLAB"), ("wp", "FUSWarp"), ("ms", "mSOUND"), ("bb", "BabelViscoFDTD"))
 NOT_RUN = {"kw0.2": "not run: needs ~30 GB\nof GPU memory\n(RTX 4090: 24 GB)"}
-FINE = ("kw0.35", "kw0.25", "kw0.2", "wp0.35", "wp0.25", "wp0.2", "ms0.35", "ms0.25", "ms0.2")
+FINE = ("kw0.35", "kw0.25", "kw0.2", "wp0.35", "wp0.25", "wp0.2", "ms0.35", "ms0.25", "ms0.2", "bb0.35", "bb0.25",
+        "bb0.2")
 STY = {"kw0.35": dict(color=KW_C, ls="--"), "kw0.25": dict(color=KW_C, ls="-"), "wp0.35": dict(color=WP_C, ls="--"),
        "wp0.25": dict(color=WP_C, ls="-."), "wp0.2": dict(color=WP_C, ls="-"), "ms0.35": dict(color=MS_C, ls="--"),
-       "ms0.25": dict(color=MS_C, ls="-."), "ms0.2": dict(color=MS_C, ls="-")}
-SOLVERS = (("k-Wave MATLAB", KW_C, "o"), ("FUSWarp", WP_C, "s"), ("mSOUND", MS_C, "^"))
+       "ms0.25": dict(color=MS_C, ls="-."), "ms0.2": dict(color=MS_C, ls="-"), "bb0.35": dict(color=BB_C, ls="--"),
+       "bb0.25": dict(color=BB_C, ls="-."), "bb0.2": dict(color=BB_C, ls="-")}
+SOLVERS = (("k-Wave MATLAB", KW_C, "o"), ("FUSWarp", WP_C, "s"), ("mSOUND", MS_C, "^"), ("BabelViscoFDTD", BB_C, "D"))
 
 
 def beam_profile(ax, data, ref, zz):
@@ -219,18 +221,19 @@ def _tsec(r):
 
 
 def fig_variants(data, ref="kw0.25"):
-    """Calibrated head fields of k-Wave MATLAB, FUSWarp and mSOUND at 0.35, 0.25 and 0.2 mm on the coronal plane
+    """Calibrated head fields of k-Wave MATLAB, FUSWarp, mSOUND and BabelViscoFDTD at 0.35, 0.25 and 0.2 mm on the coronal plane
     through the reference's focus, and the profile along the beam."""
     a = data[ref]
     yc = focal_y(a, a["p"])
-    f = plt.figure(figsize=(7.4, 9.0), constrained_layout=True)
-    gs = f.add_gridspec(4, 3, height_ratios=[1, 1, 1, 1.0])
+    nr = len(ROWS)
+    f = plt.figure(figsize=(7.4, 2.2 * nr + 2.4), constrained_layout=True)
+    gs = f.add_gridspec(nr + 1, 3, height_ratios=[1] * nr + [1.0])
     n = 0
     for r, (pre, solver) in enumerate(ROWS):
         for c, g in enumerate(GRIDS):
             k = pre + g
             ax = f.add_subplot(gs[r, c])
-            lab = "abcdefghi"[n]
+            lab = "abcdefghijkl"[n]
             n += 1
             if k not in data:
                 anat_panel(ax, 1, yc, FLD_X, FLD_Z, bone_fill=False)
@@ -256,10 +259,11 @@ def fig_variants(data, ref="kw0.25"):
                 ax.set_xlabel("")
     sm = plt.cm.ScalarMappable(cmap="inferno", norm=plt.Normalize(0, 0.85))
     f.colorbar(sm, ax=f.axes, shrink=0.55, label="p_rms ÷ free-field focal peak", location="right")
-    ax = f.add_subplot(gs[3, :])
+    ax = f.add_subplot(gs[nr, :])
     beam_profile(ax, data, ref, np.arange(-55, 40, 0.05))
-    ax.set_title("(j) along the beam through the focal peak of (b)")
-    ax.legend(loc="upper left", frameon=False, fontsize=6.0, ncol=1, handlelength=2.2, labelspacing=0.25)
+    ax.set_title(f"({'abcdefghijklm'[3 * nr]}) along the beam through the focal peak of (b)")
+    ax.set_ylim(0, ax.get_ylim()[1] * 1.3)  # room for the legend above the curves
+    ax.legend(loc="upper left", frameon=False, fontsize=6.0, ncol=3, handlelength=2.2, labelspacing=0.25)
     f.savefig(FIGS / "fig3_head_fields.png", dpi=200)
     plt.close(f)
 
@@ -331,7 +335,7 @@ def fig_cost(runs, ref_key, fd_ref):
     lab = f"k-Wave MATLAB {ref['dx']:g} mm"
     f, axs = plt.subplots(1, 3, figsize=(7.4, 2.9), constrained_layout=True)
     keys = {"k-Wave MATLAB": ("kw0.35", "kw0.25", "kw0.2"), "FUSWarp": ("wp0.35", "wp0.25", "wp0.2"),
-            "mSOUND": tuple(f"ms{g}" for g in A.MS_GRIDS)}
+            "mSOUND": tuple(f"ms{g}" for g in A.MS_GRIDS), "BabelViscoFDTD": ("bb0.35", "bb0.25", "bb0.2")}
     for solver, c, mk in SOLVERS:
         ks = [k for k in keys[solver] if k in runs and "ratio" in runs[k]]
         dx = [runs[k]["dx"] for k in ks]
@@ -360,56 +364,7 @@ def fig_cost(runs, ref_key, fd_ref):
         ax.axvline(tr, color=KW_C, lw=0.7, ls=":")
         ax.text(tr * 0.92, 0.5, "reference run", rotation=90, transform=ax.get_xaxis_transform(), ha="right",
                 va="bottom", fontsize=6.5, color=KW_C)
-    f.savefig(FIGS / "fig5_cost.png", dpi=200)
-    plt.close(f)
-
-
-KWV_STY = {"kw{g}": ("α-power 2 (corrected script)", KW_C, "-"),
-           "kwd{g}": ("α-power 1.1, CUDA binary: dispersion applied", "#e08a00", "--"),
-           "kwn{g}": ("α-power 1.1, MATLAB solver: 'no_dispersion' on", "#2a9d55", "-.")}
-
-
-def fig_kwave_dispersion(data, g="0.35", ref="kw0.35"):
-    """k-Wave MATLAB with alpha_power 2 against the original alpha_power 1.1 with the dispersion term (CUDA binary,
-    which ignores 'no_dispersion') and without it (MATLAB solver, which honours it): beam profile through the head and
-    free field along the axis."""
-    if not all(k.format(g=g) in data for k in KWV_STY):
-        return
-    a = data[ref]
-    pk, loc = A.focal(a, a["p"])
-    zz = np.arange(-55, 40, 0.05)
-    f, axs = plt.subplots(1, 2, figsize=(7.4, 2.9), constrained_layout=True)
-    ax = axs[0]
-    for kf, (lab, c, ls) in KWV_STY.items():
-        d = data[kf.format(g=g)]
-        pts = np.stack([np.full(zz.size, loc[0]), np.full(zz.size, loc[1]), zz], -1) + (d["apex"] - a["apex"])
-        ax.plot(a["apex"][2] - zz, map_coordinates(d["p"], A.idx(d, pts), order=3) / d["water_focal"], ls, color=c,
-                lw=1, label=lab)
-    if f"wp{g}" in data:
-        d = data[f"wp{g}"]
-        pts = np.stack([np.full(zz.size, loc[0]), np.full(zz.size, loc[1]), zz], -1) + (d["apex"] - a["apex"])
-        ax.plot(a["apex"][2] - zz, map_coordinates(d["p"], A.idx(d, pts), order=3) / d["water_focal"], ":", color=WP_C,
-                lw=1, label="FUSWarp")
-    ax.axvline(a["apex"][2] - TGT[2], color="#2a9d55", lw=0.6)
-    ax.set_xlim(a["apex"][2] - zz[-1], a["apex"][2] - zz[0])
-    ax.set_xlabel("depth from the bowl apex along the beam [mm]")
-    ax.set_ylabel("p_rms ÷ free-field peak")
-    ax.set_title(f"(a) through the head, {g} mm, along the beam")
-    ax.set_ylim(0, ax.get_ylim()[1] * 1.45)  # room for the legend above the curves
-    ax.legend(frameon=False, fontsize=6.3, loc="upper left")
-    ax = axs[1]
-    r, z, ex, _ = exact_and_sim(a)
-    ax.plot(z, ex[0] / ex.max(), color=EX_C, lw=2.2, alpha=0.35, label="exact")
-    for kf, (lab, c, ls) in KWV_STY.items():
-        r, z, ex, sim = exact_and_sim(data[kf.format(g=g)])
-        ax.plot(z, sim[0] / sim.max(), ls, color=c, lw=1)
-    ax.set_xlim(-45, 10)
-    ax.axvline(TGT[2], color="#2a9d55", lw=0.6)
-    ax.set_xlabel("z [mm] (on the axis)")
-    ax.set_ylabel("p ÷ own peak")
-    ax.set_title(f"(b) free field along the axis, {g} mm")
-    ax.legend(frameon=False, fontsize=6.5)
-    f.savefig(FIGS / "fig4_kwave_dispersion.png", dpi=200)
+    f.savefig(FIGS / "fig4_cost.png", dpi=200)
     plt.close(f)
 
 
@@ -423,7 +378,6 @@ def main():
     fig_setup()
     fig_variants(data)
     fig_freefield(data, runs)
-    fig_kwave_dispersion(data)
     fig_cost(runs, "kw0.25", S.get("field_diff", {}).get("kw0.25", {}))
     print("figures in", FIGS)
 

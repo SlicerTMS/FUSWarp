@@ -1,5 +1,5 @@
-"""Numbers of the comparison (ernie head): k-Wave MATLAB, FUSWarp and mSOUND at 0.35, 0.25 and 0.2 mm, exact free
-field.
+"""Numbers of the comparison (ernie head): k-Wave MATLAB, FUSWarp, mSOUND and BabelViscoFDTD at 0.35, 0.25 and 0.2 mm,
+exact free field.
 
     python benchmarks/analyze_ernie.py      -> benchmarks/results/ernie_summary.json
 
@@ -24,7 +24,7 @@ import h5py
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-from config import EXACT_OUT, MSOUND_OUT, STANDIN, SUMMARY, WARP_OUT, kwave_file
+from config import BABEL_OUT, EXACT_OUT, MSOUND_OUT, STANDIN, SUMMARY, WARP_OUT, kwave_file
 from warp_ernie import mround, script_grid
 
 SETUP = json.loads((STANDIN / "setup.json").read_text())
@@ -36,6 +36,7 @@ WP = {f"wp{g}": f"dx{g}" for g in GRIDS}  # FUSWarp, warp_ernie.py tag
 MS_GRIDS = ("0.5", "0.35", "0.25", "0.2", "0.15", "0.125")  # mSOUND is cheap: also its convergence
 MS = {f"ms{g}": f"dx{g}" for g in MS_GRIDS}  # mSOUND, msound_ernie.py tag
 MS.update({"ms0.25_nocorr": "dx0.25_nocorr", "ms0.25_r1": "dx0.25_r1"})  # without the MMDM correction; reflections
+BB = {f"bb{g}": f"dx{g}" for g in GRIDS}  # BabelViscoFDTD (BabelBrain's solver), babel_ernie.py tag
 # k-Wave MATLAB with the original absorption law, alpha_power 1.1 with alpha_mode 'no_dispersion' (the corrected runs
 # above use alpha_power 2, which has no dispersion term in any solver):
 #   kwd = CUDA binary, which ignores the option and applies the dispersion term ("without")
@@ -71,6 +72,15 @@ def load(key):
         d = dict(p=z["p_rms"], pw=z["p_rms_water"], xs=z["xs"], ys=z["ys"], zs=z["zs"], t_head=float(z["t_head"]),
                  t_water=float(z["t_water"]), t_source=float(z["t_source"]), Nt=None, dt=None, solver="mSOUND",
                  apex_saved=z["apex"])
+    elif key in BB:
+        f = BABEL_OUT / f"babel_{BB[key]}.npz"
+        if not f.exists():
+            return None
+        z = np.load(f)  # z axis ends at the source plane (z_source), as for mSOUND
+        d = dict(p=z["p_rms"], pw=z["p_rms_water"], xs=z["xs"], ys=z["ys"], zs=z["zs"], t_head=float(z["t_head"]),
+                 t_water=float(z["t_water"]), t_source=float(z["t_source"]), Nt=int(z["nt"]), dt=float(z["dt"]),
+                 solver="BabelViscoFDTD", apex_saved=z["apex"], cells_sim=int(z["cells_sim"]),
+                 t_kernel=float(z["t_head_kernel"]) + float(z["t_water_kernel"]), n_materials=int(z["n_materials"]))
     else:
         f = WARP_OUT / f"warp_{WP[key]}.npz"
         if not f.exists():
@@ -226,7 +236,7 @@ def kwave_media(freq=650e3):
 
 
 def main():
-    data = {k: load(k) for k in list(KW) + list(KWV) + list(WP) + list(MS)}
+    data = {k: load(k) for k in list(KW) + list(KWV) + list(WP) + list(MS) + list(BB)}
     data = {k: v for k, v in data.items() if v is not None}
     print("runs:", list(data))
     s = {"target_vol_mm": TARGET.tolist(), "setup": SETUP, "reference": REF, "runs": {}}
@@ -240,6 +250,9 @@ def main():
             r.update(Nt=d["Nt"], dt_ns=d["dt"] * 1e9, steps_per_period=1 / (650e3 * d["dt"]))
         if "t_source" in d:  # mSOUND: exact source plane (computed once per grid, not part of the solver time)
             r["t_source"] = d["t_source"]
+        if "cells_sim" in d:  # BabelViscoFDTD: the simulated domain (from the source plane down, with its PML)
+            r.update(cells_M=d["cells_sim"] / 1e6, cells_field_M=d["p"].size / 1e6, t_kernel=d["t_kernel"],
+                     n_materials=d["n_materials"])
         if "pw" in d:
             pw, wloc = focal(d, d["pw"])
             d["water_focal"] = pw

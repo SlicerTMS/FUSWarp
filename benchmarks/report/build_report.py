@@ -1,4 +1,4 @@
-"""The report: k-Wave (MATLAB, corrected script) versus FUSWarp on the ernie head, with mSOUND as a third solver --
+"""The report: k-Wave (MATLAB, corrected script) versus FUSWarp on the ernie head, with mSOUND and BabelViscoFDTD --
 accuracy and speed on the same problem at 0.35, 0.25 and 0.2 mm, and a FUSWarp pose optimisation checked with k-Wave
 and mSOUND.  Reads only benchmarks/results/.
 
@@ -28,11 +28,12 @@ SET = S["setup"]
 REF = "kw0.25"
 FD = S["field_diff"][REF]
 GRIDS = ("0.35", "0.25", "0.2")
-SOLVER = {"kw": "k-Wave MATLAB", "wp": "FUSWarp", "ms": "mSOUND"}
+SOLVER = {"kw": "k-Wave MATLAB", "wp": "FUSWarp", "ms": "mSOUND", "bb": "BabelViscoFDTD"}
 MS_GRIDS = ("0.5", "0.35", "0.25", "0.2", "0.15", "0.125")
 # GPU memory of the run that does not fit on the 24 GB RTX 4090: MATLAB k-Wave took 15.5 GB at 0.25 mm (binary log),
 # all of it the grid, which scales as dx^-3
 MEM = {"kw0.2": 30}
+BD = S["kwave_media_650kHz"]["y1.1_dispersion"]["bone"]  # compact bone under k-Wave's dispersion term
 WPS = [k for k in ("wp0.35", "wp0.25", "wp0.2") if k in R]
 
 
@@ -65,7 +66,7 @@ def grid_table(header, cells, widths, font=7.6):
     one spanning cell saying why."""
     rows, extra = [header], []
     for g in GRIDS:
-        for pre in ("kw", "wp", "ms"):
+        for pre in ("kw", "wp", "ms", "bb"):
             k = pre + g
             if k in R:
                 rows.append([name(k)] + cells(k))
@@ -133,17 +134,17 @@ def pose_section():
         "beyond the 1 mm gel limit), started at the initial placement. To look further afield, a tilt scan in 2.5° steps and "
         f"L-BFGS from its four best points. {PS['n_eval']:,} pose evaluations, {PS['optimiser_s']:.0f} s in all.",
         "<b>Check.</b> At each optimised pose the head was re-sliced in the bowl's own frame, so the corrected MATLAB "
-        "script runs unchanged (bowl at its usual place, beam along −z). k-Wave, FUSWarp and mSOUND forward runs at "
+        "script runs unchanged (bowl at its usual place, beam along −z). k-Wave, FUSWarp, mSOUND and BabelViscoFDTD forward runs at "
         "0.25 mm; the free field is that of the initial placement (same grid and bowl in a homogeneous medium).",
     ])
 
-    out.append(fig(FIG / "fig6_pose_fields.png",
+    out.append(fig(FIG / "fig5_pose_fields.png",
                    f"<b>Figure {FN_POSE}.</b> Calibrated fields on the coronal plane through the VIM (green +) at the initial "
                    "placement (top), the local optimum found from it (middle) and the best position of the global search "
-                   "(bottom). Left: FUSWarp. Middle: MATLAB k-Wave run at the same position, i.e. at the positions FUSWarp "
-                   "found, as an independent check. Right: mSOUND at the same positions (its march starts 2 mm in front "
-                   "of the bowl rim, so it shows no field around the bowl). Yellow: the bowl and its focusing cone, "
-                   "projected. Titles: pressure at the VIM ÷ free-field peak.", maxh=6.4 * inch))
+                   "(bottom). Columns: FUSWarp; MATLAB k-Wave run at the same position, i.e. at the positions FUSWarp "
+                   "found, as an independent check; mSOUND and BabelViscoFDTD at the same positions (they start 2 mm in "
+                   "front of the bowl rim, so they show no field around the bowl). Yellow: the bowl and its focusing "
+                   "cone, projected. Titles: pressure at the VIM ÷ free-field peak.", maxh=5.6 * inch))
     kr = [q["kw"]["target"] / q["wp"]["target"] for q in (sc, lo, gl)]
     mv = np.array(PR["glob"]["apex_subject_mm"]) - np.array(PR["script"]["apex_subject_mm"])
     out += bullets([
@@ -151,7 +152,7 @@ def pose_section():
         f"turn and an {PR['local']['apex_move_mm']:.0f} mm move raise the VIM pressure {lo['kw']['target'] / sc['kw']['target']:.1f}× "
         f"in k-Wave ({sc['kw']['target']:.3f} → {lo['kw']['target']:.3f}), but they do it by placing the VIM on the deep "
         f"tail of a stronger, still misplaced focus: its centroid is {lo['kw']['centroid_to_target_mm']:.0f} mm from the "
-        f"target (Figure {FN_POSE}d, e). The objective rewards pressure at the VIM wherever the focus is, and from this start the "
+        f"target (Figure {FN_POSE}e, f). The objective rewards pressure at the VIM wherever the focus is, and from this start the "
         "nearest maximum is of that kind. As on the patient CT in part 2 of the FUSWarp report, a coarse scan of the "
         "tilts is needed before the gradient search.",
         f"<b>The global search puts the focus on the VIM.</b> Turning the beam {PR['glob']['axis_change_deg']:.0f}° (from "
@@ -159,7 +160,7 @@ def pose_section():
         f"away: {abs(mv[1]):.0f} mm {'anterior' if mv[1] > 0 else 'posterior'} and {abs(mv[2]):.0f} mm "
         f"{'superior' if mv[2] > 0 else 'inferior'}) centres the focus {gl['kw']['centroid_to_target_mm']:.1f} mm from the VIM, "
         f"and the VIM pressure becomes {gl['kw']['target']:.3f} of the free field in k-Wave, "
-        f"{gl['kw']['target'] / sc['kw']['target']:.1f}× the initial placement (Figure {FN_POSE}g, h). At this pose the focus lands "
+        f"{gl['kw']['target'] / sc['kw']['target']:.1f}× the initial placement (Figure {FN_POSE}i, j). At this pose the focus lands "
         "where the geometric focus is aimed (the VIM is "
         f"{PR['glob']['target_beyond_geometric_focus_mm']:.1f} mm beyond it and {PR['glob']['target_off_axis_mm']:.1f} mm "
         f"off the axis), whereas at the initial placement the head displaces it by {sc['kw']['centroid_to_target_mm']:.0f} mm. "
@@ -182,6 +183,14 @@ def pose_section():
         f"and at the optimised pose it puts the focus centroid {gl['ms']['centroid_to_target_mm']:.1f} mm from the VIM "
         f"(k-Wave {gl['kw']['centroid_to_target_mm']:.1f} mm). Its focal-region field differs from k-Wave's by "
         f"{100 * min(q['ms_focal_region_diff'] for q in (sc, lo, gl)):.0f}–{100 * max(q['ms_focal_region_diff'] for q in (sc, lo, gl)):.0f} %.",
+        *([f"<b>BabelViscoFDTD at the same poses agrees with k-Wave.</b> Its VIM pressures are "
+           f"{sc['bb']['target']:.3f}, {lo['bb']['target']:.3f} and {gl['bb']['target']:.3f} (k-Wave "
+           f"{sc['kw']['target']:.3f}, {lo['kw']['target']:.3f} and {gl['kw']['target']:.3f}), and its calibrated "
+           f"fields differ from k-Wave's by {100 * min(q['bb_focal_region_diff'] for q in (sc, lo, gl)):.1f}–"
+           f"{100 * max(q['bb_focal_region_diff'] for q in (sc, lo, gl)):.1f} % in the k-Wave focal region, so "
+           f"it confirms the optimised pose and its gain ({gl['bb']['target'] / sc['bb']['target']:.1f}×; k-Wave "
+           f"{gl['kw']['target'] / sc['kw']['target']:.1f}×)."]
+          if all("bb" in q for q in (sc, lo, gl)) else []),
         f"<b>Cost.</b> FUSWarp's whole search (reciprocal run {rr['t_run_s']:.0f} s + optimiser {PS['optimiser_s']:.0f} s, "
         f"{t_search / 60:.0f} min) took less time than one k-Wave head run at 0.25 mm ({t_kw / 60:.0f} min). A k-Wave "
         "grid search over the five parameters with 5 values each would need 3,125 such runs, about "
@@ -218,38 +227,36 @@ def free_field_focus():
     return S["free_field_exact"]
 
 
-# k-Wave with the original absorption law: kwd = CUDA binary (dispersion applied) at 0.35 and 0.25 mm, kwn = MATLAB's
-# solver ('no_dispersion' honoured) at 0.35 mm only (about 4x slower; 0.25 mm would take about 3.5 h)
-KWV_RUNS = ("kw0.35", "kwd0.35", "kwn0.35", "kw0.25", "kwd0.25")
-HAVE_KWV = all(k in R for k in KWV_RUNS)
+# numbers of the speed table and the last two figures
+TN_SPEED = 6
+FN_COST, FN_POSE = 4, 5
 
 
-# tables and figures after the optional k-Wave absorption section (Table 6, Figure 4)
-TN_SPEED = 7 if HAVE_KWV else 6
-FN_COST, FN_POSE = (5, 6) if HAVE_KWV else (4, 5)
+BBS = [k for k in ("bb0.35", "bb0.25", "bb0.2") if k in R]  # BabelViscoFDTD runs
+BB_CHECK = {(c["medium"], c["QCorrection"]): c for c in json.loads((RES / "babel_check.json").read_text())}
 
 
-def disp_summary():
-    d25, ref = R["kwd0.25"], R[REF]
-    bd = S["kwave_media_650kHz"]["y1.1_dispersion"]["bone"]
-    return (f"<b>k-Wave's original absorption law</b> (α-power 1.1 with 'no_dispersion'). The CUDA binary ignores "
-            f"'no_dispersion' and applies the dispersion term, which makes compact bone {bd['phase_speed']:.0f} instead "
-            f"of {bd['c0']:.0f} m/s: at 0.25 mm the focal pressure changes by {pct(d25['ratio'], ref['ratio']):+.1f} %, "
-            f"the focal-region field by {100 * FD['kwd0.25']['focal']:.0f} % and the focus moves "
-            f"{pos('kwd0.25'):.1f} mm. With the option honoured (MATLAB's own solver, run at 0.35 mm, "
-            f"{tot('kwn0.35') / tot('kw0.35'):.0f}× slower) the field is that of α-power 2, used in the corrected runs, "
-            f"within {100 * S['field_diff']['kw0.35']['kwn0.35']['region']:.1f} % (Section 3).")
+def lst(items):
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def disp_conclusion():
-    return (f"With α-power 1.1, k-Wave's CUDA binary ignores 'no_dispersion'; use α-power 2 (same absorption at "
-            f"650 kHz) or MATLAB's solver. The dispersion term it applies changes the focal-region field by "
-            f"{100 * FD['kwd0.25']['focal']:.0f} %.")
+def grids(keys):
+    return lst([R[k]["dx"].__format__("g") for k in keys]) + " mm"
 
 
 def conv():
-    v = [R[k]["ratio"] for k in ("kw0.35", "kw0.25", "wp0.35", "wp0.25", "wp0.2")]
+    v = [R[k]["ratio"] for k in ("kw0.35", "kw0.25", "wp0.35", "wp0.25", "wp0.2", *BBS)]
     return min(v), max(v)
+
+
+def bb_summary():
+    b = R["bb0.25"]
+    return (f"<b>BabelViscoFDTD</b> (the GPU finite-difference solver of BabelBrain, given the same fluid medium and an "
+            f"exact source plane) agrees with k-Wave: {b['ratio']:.3f} of the free field at 0.25 mm, with a "
+            f"{100 * FD['bb0.25']['focal']:.1f} % focal-region error and the focus within {pos('bb0.25'):.2f} mm. It "
+            f"takes {tot('bb0.25'):,.0f} s at 0.25 mm: {tot('kw0.25') / tot('bb0.25'):.1f}× less than k-Wave and "
+            f"{tot('bb0.25') / tot('wp0.25'):.0f}× more than FUSWarp on the same grid.")
 
 
 def build():
@@ -261,11 +268,11 @@ def build():
     # ------------------------------------------------------------------------------------------ title + summary
     fs += [Spacer(1, 0.2 * inch),
            P("k-Wave (MATLAB) versus FUSWarp Comparison", TITLE),
-           P("Accuracy and speed on the same grid, medium and transducer, with mSOUND as a third solver,<br/>"
-             "and a FUSWarp pose optimisation checked with k-Wave and mSOUND", SUB),
+           P("Accuracy and speed on the same grid, medium and transducer, with mSOUND and BabelViscoFDTD (BabelBrain)<br/>"
+             "as further solvers, and a FUSWarp pose optimisation checked with the other three", SUB),
            P("<b>Lipeng Ning, Michael Young, Steve Pieper</b>", SUB), P("November 2026", SUB), Spacer(1, 0.16 * inch)]
     summary = [
-        "<b>Compared on 0.35, 0.25 and 0.2 mm grids.</b> FUSWarp ran on all three, MATLAB k-Wave on 0.35 and "
+        "<b>Compared on 0.35, 0.25 and 0.2 mm grids.</b> FUSWarp, mSOUND and BabelViscoFDTD ran on all three, MATLAB k-Wave on 0.35 and "
         "0.25 mm. MATLAB k-Wave at 0.2 mm needs about 30 GB of GPU memory, more than the 24 GB available, so it was "
         "not run.",
         f"<b>In water</b>, against the exact solution, MATLAB k-Wave's focal-region error is "
@@ -285,7 +292,7 @@ def build():
         f"than MATLAB k-Wave on the same 0.35 and 0.25 mm grids. At equal accuracy (FUSWarp 0.25 mm against "
         f"MATLAB 0.35 mm) it takes {tot('wp0.25'):.0f} s against {tot('kw0.35'):,.0f} s, "
         f"{tot('kw0.35') / tot('wp0.25'):.0f}× faster.",
-        *([disp_summary()] if HAVE_KWV else []),
+        *([bb_summary()] if "bb0.25" in R else []),
         pose_summary(),
     ]
     fs.append(keybox([P("<b>Summary</b>", BOX),
@@ -296,14 +303,17 @@ def build():
     # ------------------------------------------------------------------------------------------ 1 set-up
     fs.append(P("1  Question and set-up", H1))
     fs.append(P(
-        "Three solvers solve the same problem: a 650 kHz focused bowl (80 mm focal length, 61 mm aperture) "
+        "Four solvers solve the same problem: a 650 kHz focused bowl (80 mm focal length, 61 mm aperture) "
         "aimed through the left temporal bone at the left VIM of the SimNIBS example subject <b>ernie</b>. "
         "(1) <b>k-Wave MATLAB</b>: the MATLAB script <i>kwave_example_Connectome1007.m</i> from Bastien Guerin's lab "
         "(k-Wave 1.4 toolbox) with its "
-        "recording of p_rms corrected (Table 3). (2) <b>FUSWarp</b>. (3) <b>mSOUND</b> (Gu and Jing), an open-source "
-        "MATLAB toolbox that marches the field at one frequency through the head along the beam. All three use the "
-        "script's grid, medium and bowl position; only the solver set-up differs (Table 3). Each run had the RTX 4090 "
-        "(k-Wave, FUSWarp) or the CPU (mSOUND) to itself."))
+        "recording of p_rms corrected (Table 3). (2) <b>FUSWarp</b>, developed based on Steve Pieper's TMSWarp. (3) <b>mSOUND</b> (Gu and Jing), an open-source "
+        "MATLAB toolbox that marches the field at one frequency through the head along the beam. (4) "
+        "<b>BabelViscoFDTD</b> (Pichardo), the GPU finite-difference solver of the BabelBrain planning software "
+        "(Pichardo, IEEE TUFFC 2023), "
+        "called from Python with BabelBrain's settings. All four use the script's grid, medium and bowl position; only "
+        "the solver set-up differs (Table 3). Each run had the RTX 4090 (k-Wave, FUSWarp, BabelViscoFDTD) or the CPU "
+        "(mSOUND) to itself."))
     tb = SET["porosity"]
     fs += bullets([
         "<b>Head.</b> ernie's tissue labels (charm, 1 mm) turned into the 1 mm porosity volume the script reads, in a "
@@ -384,40 +394,69 @@ def build():
         "exact solution of Section 3). The whole bowl lies behind this plane and all the bone in front of it (the "
         "nearest bone is 7 mm further on; scalp and coupling medium share the brain values), so the plane carries the "
         "bowl's complete field: the source is exact.",
+        "<b>BabelViscoFDTD solves the viscoelastic equations.</b> Velocity and stress on a staggered grid, 4th order "
+        "in space and 2nd in time like FUSWarp, with shear waves and one relaxation mechanism for the absorption, "
+        "fitted at 650 kHz with the phase speed corrected to its nominal value. The script's medium is a fluid, so the "
+        "shear speed is 0 everywhere (BabelBrain itself gives bone a shear speed). The porosity is quantised in steps "
+        f"of 0.001 into {R['bb0.25']['n_materials']} material labels (at most 1 m/s of sound speed). BabelBrain's other settings are kept: "
+        "a PML of 12 cells, AlphaCFL 0.5 with the time step rounded to a whole number of steps per period, single "
+        "precision. BabelBrain multiplies the Q of its CT-derived bone by 3, part of its CT calibration; here the "
+        "absorption is prescribed, and with factor 1 BabelViscoFDTD reproduces it: in homogeneous compact bone "
+        f"{BB_CHECK[('bone', 1.0)]['phase_speed']:.0f} m/s and {BB_CHECK[('bone', 1.0)]['alpha_Np_m']:.1f} Np/m "
+        f"(nominal 3515 m/s, {BB_CHECK[('bone', 1.0)]['alpha_nominal_Np_m']:.1f} Np/m), in brain "
+        f"{BB_CHECK[('brain', 1.0)]['phase_speed']:.0f} m/s and {BB_CHECK[('brain', 1.0)]['alpha_Np_m']:.2f} Np/m "
+        f"(1546 m/s, {BB_CHECK[('brain', 1.0)]['alpha_nominal_Np_m']:.2f}); factor 3 would give bone "
+        f"{BB_CHECK[('bone', 3.0)]['alpha_Np_m']:.1f} Np/m.",
+        "<b>BabelViscoFDTD starts from a plane, as in BabelBrain.</b> BabelBrain computes the transducer's Rayleigh "
+        "field on a plane in front of the head and applies it there as a particle-velocity source. Here the plane is "
+        "mSOUND's, with the exact free field. A velocity source adds a force on the plane, and the forward wave of a "
+        "force sheet carries the pressure it is driven with, so the field in front of the plane is exact up to the "
+        "grid. The domain runs from the source plane (2 cells and the PML behind it) to the bottom of the script's "
+        f"grid, with 12 PML cells on every side: {lst([format(R[k]['cells_M'], '.0f') for k in BBS])} M cells at "
+        f"{grids(BBS)}.",
         "<b>'no_dispersion' is ignored.</b> The k-Wave toolbox writes only alpha_coeff and alpha_power to the binary's "
         "input file, so the binary always adds the dispersion term 1/c(ω) = 1/c<sub>0</sub> + α/ω · tan(πy/2). At "
-        "α-power 1.1 this speeds compact bone up from 2800 to about 3110 m/s. At α-power 2 the term is zero, which is "
+        f"α-power 1.1 k-Wave's equation then gives compact bone {BD['phase_speed']:.0f} instead of {BD['c0']:.0f} m/s "
+        "at 650 kHz (roots of its plane-wave dispersion relation). At α-power 2 the term is zero, which is "
         "why the corrected script uses it, with the coefficient rescaled so that the absorption "
         "at 650 kHz is unchanged. α-power 2 needs a small time step to stay stable. MATLAB's own solver "
-        "(kspaceFirstOrder3D on gpuArray, without 'SaveToDisk') does honour 'no_dispersion'; Section 3 runs the "
-        "original α-power 1.1 both ways.",
+        "(kspaceFirstOrder3D on gpuArray, without 'SaveToDisk') does honour 'no_dispersion'.",
         "<b>GPU memory.</b> k-Wave's pseudospectral method needs FFT workspaces and k-space operators on top of the "
         f"fields: MATLAB k-Wave took 15.5 GB for {ref['cells_M']:.0f} M cells at 0.25 mm, so 0.2 mm would need about "
         f"{MEM['kw0.2']} GB, more than the 24 GB of the RTX 4090. FUSWarp keeps only the fields, the medium and two "
-        "lock-in sums per cell and computes the drive signal at each step, so it fits at 0.2 mm.",
+        "lock-in sums per cell and computes the drive signal at each step, so it fits at 0.2 mm. BabelViscoFDTD, "
+        f"with its 15 viscoelastic fields, used about 17 GB at 0.2 mm ({R['bb0.2']['cells_M']:.0f} M cells; "
+        "nvidia-smi during the run), so it fits too.",
     ])]))
 
     fs.append(Spacer(1, 4))
     fs.append(KeepTogether([P(
         "<b>Table 3.</b> Set-up of each solver. Rows marked * change the result.", CAP), table([
-        ["", "k-Wave MATLAB (corrected script)", "FUSWarp", "mSOUND"],
+        ["", "k-Wave MATLAB (corrected script)", "FUSWarp", "mSOUND", "BabelViscoFDTD"],
         ["Front end → solver", "k-Wave 1.4 toolbox, 'SaveToDisk' → kspaceFirstOrder-CUDA v1.3 (k-space "
          "pseudospectral)", "own solver: 4th-order staggered FDTD, 2nd-order leapfrog (NVIDIA Warp)",
          "mSOUND v01 toolbox: Forward3D_fund (FSMDM) with the MMDM correction and the edge absorbing layer; "
-         "MATLAB on the CPU"],
+         "MATLAB on the CPU", "BabelViscoFDTD 1.2.6 (Python, CUDA via CuPy): viscoelastic 4th-order staggered "
+         "FDTD, 2nd order in time; shear speed 0"],
         ["Source *", "voxelised bowl (makeBowl): grid points within half a cell of the cap, one shared signal",
          "cap sampled at dx/2 and spread to the neighbouring grid points; signal computed at each step",
-         "exact free field of the cap on the plane 2 mm in front of the rim"],
+         "exact free field of the cap on the plane 2 mm in front of the rim",
+         "the same exact plane, as a particle-velocity source (BabelBrain's way)"],
         ["Absorption", "α-power 2 with α(650 kHz) unchanged", "damping 2αc at 650 kHz",
-         "α-power 2 with α(650 kHz) unchanged (no dispersion)"],
+         "α-power 2 with α(650 kHz) unchanged (no dispersion)",
+         "one relaxation mechanism fitted at 650 kHz; phase speed corrected"],
         ["Time step", "200 steps per period",
          f"CFL 0.45 ({w35['steps_per_period']:.0f}–{w2['steps_per_period']:.0f} steps per period, 0.35–0.2 mm)",
-         "none (single frequency); march step dz = dx"],
+         "none (single frequency); march step dz = dx",
+         f"AlphaCFL 0.5, rounded to whole steps per period "
+         f"({lst([format(R[k]['steps_per_period'], '.0f') for k in BBS])} at {grids(BBS)})"],
         ["Output *", "3-cycle ramp, p_rms over the last 10 of 30 + 10 periods after one grid crossing",
          "2-cycle ramp, lock-in amplitude ÷ √2 over the last 4 of 10 periods after one crossing",
-         "complex amplitude ÷ √2; no reflections (order 0)"],
-        ["Calibration", "water run, same grid", "water run, same grid and time step", "water run, same grid"],
-    ], [0.12, 0.3, 0.29, 0.29], font=7.2)]))
+         "complex amplitude ÷ √2; no reflections (order 0)",
+         "4-cycle ramp (as BabelBrain), p_rms over the last 4 of 12 periods after one crossing"],
+        ["Calibration", "water run, same grid", "water run, same grid and time step", "water run, same grid",
+         "water run, same grid and time step"],
+    ], [0.1, 0.24, 0.22, 0.22, 0.22], font=6.8)]))
 
     # ------------------------------------------------------------------------------------------ 3 accuracy
     fs.append(P("3  Accuracy", H1))
@@ -457,27 +496,23 @@ def build():
         f"The whole-plane error ({100 * wve('ms0.25', 'plane_err'):.1f} %) is the weak field at wide angles near the "
         "source plane, which the toolbox filters out. In water, mSOUND checks only the set-up; its accuracy shows "
         "in the head.",
+        f"<b>BabelViscoFDTD</b> starts from the same exact plane, so its error in water is that of its grid: "
+        f"{lst([format(100 * wve(k, 'focal_err'), '.1f') for k in BBS])} % in the focal region at {grids(BBS)}, "
+        "close to FUSWarp's, as expected of two 4th-order staggered schemes, with the axial focus within "
+        f"{max(abs(wve(k, 'axial_peak_shift_mm')) for k in BBS):.2f} mm of the exact one.",
     ])
 
     t4 = grid_table(["Run", "Focal ÷ free field", "vs ref.", "Field error, focal region", "Field error, beam region",
-                     "Focal position error"],
+                     "Focal position error", "Solver time, head + water"],
                     lambda k: [f"{R[k]['ratio']:.3f}"] + (["ref.", "–", "–", "–"] if k == REF else [
                         f"{pct(R[k]['ratio'], ref['ratio']):+.1f} %", f"{100 * FD[k]['focal']:.1f} %",
-                        f"{100 * FD[k]['region']:.1f} %", f"{pos(k):.2f} mm"]),
-                    [0.25, 0.13, 0.1, 0.18, 0.18, 0.16])
+                        f"{100 * FD[k]['region']:.1f} %", f"{pos(k):.2f} mm"]) + [fmt_t(tot(k))],
+                    [0.22, 0.12, 0.09, 0.14, 0.14, 0.13, 0.16])
     fs.append(KeepTogether([P("Through the head", H2), P(
         f"<b>Table 5.</b> Calibrated head fields (head ÷ own free-field focal peak). Reference: MATLAB k-Wave "
         f"{ref['dx']:g} mm, the finest k-Wave run. Field errors are relative L2; focal position error = distance "
-        "between the centroids of the −6 dB focal regions.", CAP), t4]))
-    fs.append(Spacer(1, 6))
-    fs.append(fig(FIG / "fig3_head_fields.png",
-                  "<b>Figure 3.</b> Calibrated head fields of MATLAB k-Wave (top row), FUSWarp (middle) and mSOUND "
-                  "(bottom) at 0.35, 0.25 and 0.2 mm, on the coronal plane through the focus of (b) (neurological "
-                  "convention; skull outline light blue, half-maximum contour cyan, VIM target green, bowl yellow). "
-                  "MATLAB k-Wave at 0.2 mm (c) was not run. mSOUND has no field behind its source plane, 2 mm in front "
-                  "of the bowl rim. Panel titles: focal pressure ÷ free-field peak and solver time (head + water runs; "
-                  "RTX 4090, mSOUND on the CPU). (j) Profile along the beam through the focal peak of (b).",
-                  maxh=7.4 * inch))
+        "between the centroids of the −6 dB focal regions. Solver time: k-Wave, FUSWarp and BabelViscoFDTD on the RTX 4090, mSOUND "
+        f"on the CPU (16 cores); details in Table {TN_SPEED}.", CAP), t4]))
     fs += bullets([
         f"<b>MATLAB k-Wave at 0.35 mm</b> is within {abs(pct(k35['ratio'], ref['ratio'])):.1f} % of the 0.25 mm "
         f"focal pressure, with a {100 * FD['kw0.35']['focal']:.1f} % focal-region error and the focus "
@@ -485,7 +520,7 @@ def build():
         f"<b>FUSWarp at 0.35 mm</b> (6.8 points per wavelength) is not yet converged: its focal pressure is close "
         f"({pct(w35['ratio'], ref['ratio']):+.1f} %) because the head and water runs share the same phase error, but "
         f"its field differs by {100 * FD['wp0.35']['focal']:.1f} % in the focal region and its focus is "
-        f"{pos('wp0.35'):.2f} mm towards the bowl (Figure 3j). The calibrated focal pressure alone is therefore not a "
+        f"{pos('wp0.35'):.2f} mm towards the bowl (Figure 3m). The calibrated focal pressure alone is therefore not a "
         "sufficient accuracy check.",
         f"<b>FUSWarp at 0.25 and 0.2 mm</b> matches the reference as closely as MATLAB k-Wave at 0.35 mm: "
         f"{100 * FD['wp0.25']['focal']:.1f} % and {100 * FD['wp0.2']['focal']:.1f} % focal-region error, focus within "
@@ -493,9 +528,14 @@ def build():
         f"{pct(w2['ratio'], ref['ratio']):+.1f} %.",
     ])
     fs += bullets([
-        f"<b>Converged, k-Wave and FUSWarp agree.</b> The focal pressure is {lo:.3f}–{hi:.3f} of the free field in "
-        "every k-Wave and FUSWarp run, and their profiles along the beam overlap from the skull to beyond the focus "
-        "(Figure 3j).",
+        f"<b>BabelViscoFDTD converges like FUSWarp.</b> Its focal-region error is "
+        f"{lst([format(100 * FD[k]['focal'], '.1f') for k in BBS])} % at {grids(BBS)}, with the focus within "
+        f"{lst([format(pos(k), '.2f') for k in BBS])} mm and the focal pressure "
+        f"{lst([format(pct(R[k]['ratio'], ref['ratio']), '+.1f') for k in BBS])} % from the reference. Given the "
+        "script's fluid medium, the solver of BabelBrain agrees with k-Wave at least as closely as FUSWarp does.",
+        f"<b>Converged, k-Wave, FUSWarp and BabelViscoFDTD agree.</b> The focal pressure is {lo:.3f}–{hi:.3f} of the "
+        "free field in every k-Wave, FUSWarp and BabelViscoFDTD run, and their profiles along the beam overlap from the skull to beyond the "
+        f"focus (Figure 3{'abcdefghijklm'[3 * 4]}).",
         f"<b>mSOUND overestimates the field through the skull.</b> Its focal pressure is {ms25['ratio']:.3f} of the free "
         f"field at 0.25 mm ({pct(ms25['ratio'], ref['ratio']):+.0f} %), its focal-region field differs by "
         f"{100 * FD['ms0.25']['focal']:.0f} %, and its focus extends deeper: the pressure at the VIM, on the deep tail "
@@ -509,72 +549,16 @@ def build():
         "side, in every run. Aiming the geometric focus at the target is not enough here.",
     ])
 
-    # k-Wave with the original absorption law: 'no_dispersion' on (MATLAB solver, 0.35 mm) and off (CUDA binary)
-    if HAVE_KWV:
-        F35 = S["field_diff"]["kw0.35"]
-        same = {"kwd0.35": F35["kwd0.35"], "kwn0.35": F35["kwn0.35"], "kwd0.25": FD["kwd0.25"]}
-        lab = {"kw": "α-power 2 (corrected script), CUDA binary",
-               "kwd": "α-power 1.1, CUDA binary: option ignored, dispersion applied",
-               "kwn": "α-power 1.1, MATLAB solver: 'no_dispersion' on"}
-        rows, extra = [["Run", "Focal ÷ free field (vs α-power 2, same grid)",
-                        "Field difference vs α-power 2, same grid", "Focal position vs ref.", "VIM ÷ free field",
-                        "Free field vs exact, focal region", "Time, head + water"]], []
-        for k in KWV_RUNS:
-            g = k[-4:]
-            base = R[f"kw{g}"]
-            rows.append([f"{lab[k[:-4]]}, {g} mm",
-                         f"{R[k]['ratio']:.3f}" + ("" if k.startswith("kw0") else
-                                                   f" ({pct(R[k]['ratio'], base['ratio']):+.1f} %)"),
-                         "–" if k not in same else f"{100 * same[k]['region']:.2f} %",
-                         "ref." if k == REF else f"{pos(k):.2f} mm", f"{R[k]['target_ratio']:.3f}",
-                         f"{100 * wve(k, 'focal_err'):.2f} %", fmt_t(tot(k))])
-            if k == "kwn0.35":
-                extra.append(("LINEBELOW", (0, len(rows) - 1), (-1, len(rows) - 1), 0.5, BR.colors.HexColor("#999999")))
-        tkv = table(rows, [0.33, 0.13, 0.12, 0.1, 0.09, 0.11, 0.12], font=7.2, extra=extra)
-        n35, d35, d25 = R["kwn0.35"], R["kwd0.35"], R["kwd0.25"]
-        fs.append(KeepTogether([P("k-Wave with the original absorption law: 'no_dispersion' on and off", H2), P(
-            "The original script uses α-power 1.1 with alpha_mode 'no_dispersion'. The CUDA binary ignores the option "
-            "(Section 2), so it runs the dispersion term whether or not the option is set; MATLAB's own solver honours "
-            "it. Both were run with the same time step (200 steps per period), bowl and water calibration as the "
-            "corrected runs, which use α-power 2 instead: the binary at 0.35 and 0.25 mm, MATLAB's solver at 0.35 mm "
-            f"only. MATLAB's solver is {tot('kwn0.35') / tot('kw0.35'):.1f}× slower than the binary "
-            f"({fmt_t(tot('kwn0.35'))} at 0.35 mm, head + water); at 0.25 mm it would take about 3.5 h, so that run "
-            "was left out."),
-            P("<b>Table 6.</b> MATLAB k-Wave with the three absorption settings. Field difference: relative L2 over the "
-              "intracranial beam region against the α-power 2 run on the same grid. Focal position: against the "
-              "reference (α-power 2, 0.25 mm). Times: RTX 4090.", CAP), tkv]))
-        fs.append(Spacer(1, 6))
-        fs.append(fig(FIG / "fig4_kwave_dispersion.png",
-                      "<b>Figure 4.</b> MATLAB k-Wave at 0.35 mm with α-power 2 (corrected script) and with the original "
-                      "α-power 1.1, run by the CUDA binary (dispersion applied) and by MATLAB's solver ('no_dispersion' "
-                      "on); FUSWarp for comparison. (a) Calibrated head field along the beam through the focal peak of "
-                      "the α-power 2 run (green line: VIM). (b) Free field along the axis, each divided by its own peak, "
-                      "with the exact solution in grey.", maxh=2.9 * inch))
-        M = S["kwave_media_650kHz"]
-        bd, bn = M["y1.1_dispersion"]["bone"], M["y1.1_no_dispersion"]["bone"]
-        rd = M["y1.1_dispersion"]["brain"]
-        fs += bullets([
-            f"<b>With 'no_dispersion' on, α-power 1.1 gives the same field as α-power 2.</b> At 0.35 mm the two fields "
-            f"differ by {100 * F35['kwn0.35']['region']:.2f} % over the intracranial beam region; the focal pressure "
-            f"is {n35['ratio']:.3f} of the free field against {k35['ratio']:.3f} "
-            f"({pct(n35['ratio'], k35['ratio']):+.1f} %) and the VIM pressure {n35['target_ratio']:.3f} against "
-            f"{k35['target_ratio']:.3f}. Without the dispersion term both laws give the nominal sound speed and the "
-            f"same absorption at 650 kHz (compact bone: {bn['phase_speed']:.0f} m/s, {bn['alpha_Np_m']:.1f} Np/m), so "
-            "for a continuous wave the power law does not matter. α-power 2 gets this result from the binary at a "
-            "quarter of the time, so the 0.25 mm reference stands for both.",
-            f"<b>With the dispersion term (the binary, as the original script runs)</b> the focal pressure is "
-            f"{d35['ratio']:.3f} and {d25['ratio']:.3f} ({pct(d35['ratio'], k35['ratio']):+.1f} % and "
-            f"{pct(d25['ratio'], ref['ratio']):+.1f} % against α-power 2), the field differs by "
-            f"{100 * F35['kwd0.35']['region']:.0f} % on both grids, and the focus moves {pos('kwd0.25'):.1f} mm towards "
-            f"the bowl. The VIM, on the steep deep tail of the focus, receives {d35['target_ratio']:.3f} instead of "
-            f"{k35['target_ratio']:.3f} at 0.35 mm but {d25['target_ratio']:.3f} instead of {ref['target_ratio']:.3f} "
-            "at 0.25 mm: so far out on the tail, a small change of the focus changes the pressure by tens of per cent "
-            "either way. At α-power 1.1 the term is large in bone: "
-            f"k-Wave's equation then gives compact bone {bd['phase_speed']:.0f} m/s instead of {bd['c0']:.0f} m/s and "
-            f"{bd['alpha_Np_m']:.1f} instead of {bd['alpha_nominal_Np_m']:.1f} Np/m at 650 kHz (roots of its plane-wave "
-            "dispersion relation), which changes the refraction and transmission through the skull. In brain the "
-            f"change is small ({rd['phase_speed']:.0f} m/s), so the free field is almost unchanged.",
-        ])
+    fs.append(Spacer(1, 6))
+    fs.append(fig(FIG / "fig3_head_fields.png",
+                  "<b>Figure 3.</b> Calibrated head fields of MATLAB k-Wave (first row), FUSWarp (second), mSOUND "
+                  "(third) and BabelViscoFDTD (fourth) at 0.35, 0.25 and 0.2 mm, on the coronal plane through the "
+                  "focus of (b) (neurological convention; skull outline light blue, half-maximum contour cyan, VIM "
+                  "target green, bowl yellow). MATLAB k-Wave at 0.2 mm (c) was not run. mSOUND and BabelViscoFDTD have "
+                  "no field behind their source plane, 2 mm in front of the bowl rim. Panel titles: focal pressure ÷ "
+                  "free-field peak and solver time (head + water runs; RTX 4090, mSOUND on the CPU). (m) Profile along "
+                  "the beam through the focal peak of (b).",
+                  maxh=8.4 * inch))
 
     # ------------------------------------------------------------------------------------------ 4 speed
     t5 = grid_table(["Run", "Cells", "Steps per period", "Steps or planes (head)", "Solver time, head + water",
@@ -589,10 +573,13 @@ def build():
     fs.append(KeepTogether([P("4  Speed", H1), P(
         f"<b>Table {TN_SPEED}.</b> Run times: k-Wave and FUSWarp on the RTX 4090 (the solver binary's own time for k-Wave, the "
         "solver call for FUSWarp; writing MATLAB's input file adds 10–60 s), mSOUND on the CPU (16 cores; the "
-        f"Forward3D_fund calls). mSOUND's cells are those of its march, from the source plane down. Its exact source "
+        f"Forward3D_fund calls), BabelViscoFDTD on the RTX 4090 (the solver call, including its set-up of the "
+        f"material matrices; the GPU kernels alone take {100 * min(1 - R[k]['t_kernel'] / tot(k) for k in BBS):.0f}–"
+        f"{100 * max(1 - R[k]['t_kernel'] / tot(k) for k in BBS):.0f} % less). The cells of mSOUND and BabelViscoFDTD "
+        "are those of their domains, from the source plane down (BabelViscoFDTD's with its PML). Their exact source "
         f"plane takes another {min(t_src):.0f}–{max(t_src):.0f} s (Python, 16 processes), not counted.", CAP), t5]))
     fs.append(Spacer(1, 6))
-    fs.append(fig(FIG / "fig5_cost.png",
+    fs.append(fig(FIG / "fig4_cost.png",
                   f"<b>Figure {FN_COST}.</b> (a) Calibrated focal pressure against grid spacing (dashed: reference; mSOUND also "
                   "at 0.5, 0.15 and 0.125 mm). (b) Focal-region field error and (c) focal position error against the "
                   f"MATLAB k-Wave {ref['dx']:g} mm reference, against solver time (head + water; mSOUND on the CPU); "
@@ -613,13 +600,20 @@ def build():
         f"{tot('wp0.25'):.0f} s on the GPU): one frequency, one pass through the grid, no settling. But its field "
         f"error does not fall with the grid ({100 * FD['ms0.35']['focal']:.0f}, {100 * FD['ms0.25']['focal']:.0f} and "
         f"{100 * FD['ms0.2']['focal']:.0f} % at 0.35, 0.25 and 0.2 mm; Figure {FN_COST}b), so no grid makes it as accurate "
-        "as the other two on this head.",
+        "as the time-domain solvers on this head.",
+        f"<b>BabelViscoFDTD is {tot('bb0.25') / tot('wp0.25'):.0f}× slower than FUSWarp on the same grid</b> "
+        f"({tot('bb0.25'):,.0f} against {tot('wp0.25'):.0f} s at 0.25 mm) but {tot('kw0.25') / tot('bb0.25'):.1f}× "
+        f"faster than MATLAB k-Wave. It takes twice FUSWarp's steps ({R['bb0.25']['steps_per_period']:.0f} against "
+        f"{w25['steps_per_period']:.0f} per period at 0.25 mm: BabelBrain runs it at half its stability limit) "
+        f"and runs {ps(R['bb0.25']):.1f} G cells/s against FUSWarp's {ps(w25):.1f}: the viscoelastic scheme updates "
+        "15 fields per cell (six stresses, six memory variables of the absorption, three velocities), FUSWarp's "
+        "acoustic scheme six (three velocities and a pressure split in three for its PML).",
     ])
     fs += pose_section()
     fs.append(Spacer(1, 4))
     fs.append(keybox([P(
-        "<b>Conclusions.</b> (1) On a 24 GB GPU, MATLAB k-Wave runs up to 0.25 mm on this head and FUSWarp up to "
-        "0.2 mm. (2) MATLAB k-Wave is "
+        "<b>Conclusions.</b> (1) On a 24 GB GPU, MATLAB k-Wave runs up to 0.25 mm on this head, FUSWarp and "
+        "BabelViscoFDTD up to 0.2 mm. (2) MATLAB k-Wave is "
         f"converged to about 1 % at 0.35 mm. FUSWarp needs about 0.25 mm for the same accuracy and then agrees with "
         f"k-Wave ({lo:.3f}–{hi:.3f} of the free field in every run); at that accuracy it is "
         f"{tot('kw0.35') / tot('wp0.25'):.0f}× faster, and on the same grid {tot('kw0.25') / tot('wp0.25'):.0f}–"
@@ -628,15 +622,20 @@ def build():
         f"overestimates the focal pressure through this skull by {pct(ms25['ratio'], ref['ratio']):.0f}–"
         f"{pct(R['ms0.125']['ratio'], ref['ratio']):.0f} % and the VIM pressure "
         f"{ms25['target_ratio'] / ref['target_ratio']:.0f}×, and refining the grid does not fix it. "
-        + (f"(5) {disp_conclusion()} (6) " if HAVE_KWV else "(5) ") + f"{pose_conclusion()}", BOX)]))
+        f"(5) BabelViscoFDTD, the solver of BabelBrain, agrees with k-Wave as closely as FUSWarp when given the same "
+        f"fluid medium ({100 * FD['bb0.25']['focal']:.1f} % focal-region error at 0.25 mm), at "
+        f"{tot('bb0.25') / tot('wp0.25'):.0f}× FUSWarp's run time on the same grid. "
+        + f"(6) {pose_conclusion()}", BOX)]))
 
     # ------------------------------------------------------------------------------------------ appendix
     fs.append(Spacer(1, 10))
     fs.append(KeepTogether([P("Appendix: hardware, software and files", H1), P(
         "One workstation: NVIDIA GeForce RTX 4090 (24 GB), Intel Xeon W-3335 (16 cores), 502 GB RAM; one run at a "
         "time. MATLAB R2024a with k-Wave 1.4 (github.com/ucl-bug/k-wave), which launches kspaceFirstOrder-CUDA v1.3, and with mSOUND v01 "
-        "(github.com/m-SOUND/mSOUND, GPL-3, used unchanged) on the CPU. FUSWarp on "
-        "NVIDIA Warp 1.18.0, Python 3.12. Brain images: ernie's T1 in scanner coordinates, neurological convention; "
+        "(github.com/m-SOUND/mSOUND, GPL-3, used unchanged) on the CPU. BabelViscoFDTD 1.2.6 "
+        "(github.com/ProteusMRIgHIFU/BabelViscoFDTD, BSD-3, used unchanged) with CuPy 13.6. FUSWarp on NVIDIA Warp "
+        "1.18.0, Python 3.12; FUSWarp is developed based on TMSWarp by Steve Pieper (github.com/pieper/TMSWarp, "
+        "Apache-2.0). Brain images: ernie's T1 in scanner coordinates, neurological convention; "
         "simulated fields are resampled from the beam-aligned grid onto the scanner-space planes.")]))
     fs.append(KeepTogether([P("Code (repository FUSWarp)", H2), *bullets([
         "<i>src/fuswarp</i>: the FUSWarp solver package. <i>benchmarks/ernie_setup.py</i>: ernie porosity volume, "
@@ -650,6 +649,9 @@ def build():
         f"<i>benchmarks/fig_pose.py</i> → Figure {FN_POSE}.",
         "<i>benchmarks/msound_ernie.py</i> with <i>benchmarks/matlab/msound_ernie.m</i>: mSOUND on the script's grid and medium "
         "from the exact source plane; <i>scripts/download_msound.sh</i>, <i>scripts/run_msound.sh</i>: toolbox and runs.",
+        "<i>benchmarks/babel_ernie.py</i> with <i>benchmarks/babel_run.py</i>: BabelViscoFDTD on the script's grid and "
+        "medium from the exact source plane; <i>benchmarks/babel_check.py</i>: speed and absorption in homogeneous "
+        "brain and bone; <i>scripts/run_babel.sh</i>: the runs.",
         "The corrected MATLAB script is not included. It is based on the k-Wave simulation script of Bastien Guerin's "
         "lab; the changes are listed in <i>benchmarks/matlab/README.md</i>.",
     ])]))

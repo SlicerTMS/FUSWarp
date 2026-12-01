@@ -35,7 +35,7 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy.io import savemat
 from scipy.optimize import minimize
 
-from config import M2M, MSOUND_OUT, POSE_OUT as OUT, POSE_RESULTS as RES, STANDIN, WARP_OUT, kwave_file, standin
+from config import BABEL_OUT, M2M, MSOUND_OUT, POSE_OUT as OUT, POSE_RESULTS as RES, STANDIN, WARP_OUT, kwave_file, standin
 
 SETUP = json.loads((STANDIN / "setup.json").read_text())
 F = np.array(SETUP["frame_columns"])
@@ -362,14 +362,14 @@ def stage_unbounded():
 
 POSES = ("script", "local", "glob")
 KW_TAG = {"script": "ernie_dx0.25", "local": "ernie_local_dx0.25", "glob": "ernie_glob_dx0.25"}
-WP_TAG = {"script": "dx0.25", "local": "local_dx0.25", "glob": "glob_dx0.25"}  # also the mSOUND tags
-SOLVERS = ("wp", "kw", "ms")
+WP_TAG = {"script": "dx0.25", "local": "local_dx0.25", "glob": "glob_dx0.25"}  # also the mSOUND, BabelViscoFDTD tags
+SOLVERS = ("wp", "kw", "ms", "bb")
 R_FOCAL = 20.0
 
 
 def load_run(pose, solver):
     """p_rms [Pa per drive] on the script grid of the head re-sliced for this pose; pw = water run (k-Wave: the script
-    pose's, identical grid and bowl).  mSOUND fields stop at its source plane (2 mm in front of the bowl rim); they
+    pose's, identical grid and bowl).  mSOUND and BabelViscoFDTD fields stop at their source plane (2 mm in front of the bowl rim); they
     are padded with NaN above it, so every solver has the k-Wave grid."""
     import h5py
 
@@ -383,8 +383,8 @@ def load_run(pose, solver):
         with h5py.File(kwave_file(KW_TAG["script"]), "r") as h:
             d["pw"] = np.array(h["p_rms_water"]).T
         d["solver"] = "k-Wave MATLAB"
-    elif solver == "ms":
-        f = MSOUND_OUT / f"msound_{WP_TAG[pose]}.npz"
+    elif solver in ("ms", "bb"):
+        f = MSOUND_OUT / f"msound_{WP_TAG[pose]}.npz" if solver == "ms" else BABEL_OUT / f"babel_{WP_TAG[pose]}.npz"
         if not f.exists():
             return None
         z = np.load(f)
@@ -392,7 +392,7 @@ def load_run(pose, solver):
         assert np.allclose(zs[: len(z["zs"])], z["zs"])
         pad = lambda a: np.concatenate([a, np.full(a.shape[:2] + (len(zs) - a.shape[2],), np.nan, a.dtype)], 2)  # noqa: E731
         d = dict(p=pad(z["p_rms"]), pw=pad(z["p_rms_water"]), xs=z["xs"], ys=z["ys"], zs=zs, t_head=float(z["t_head"]),
-                 solver="mSOUND")
+                 solver="mSOUND" if solver == "ms" else "BabelViscoFDTD")
     else:
         f = WARP_OUT / f"warp_{WP_TAG[pose]}.npz"
         if not f.exists():
@@ -445,7 +445,8 @@ def stage_analyze():
             X, Y, Z = np.meshgrid(xs, ys, zs, indexing="ij", sparse=True)
             near = (X - T[0]) ** 2 + (Y - T[1]) ** 2 + (Z - T[2]) ** 2 <= R_FOCAL ** 2
             reg = near & (a >= 0.5 * np.where(near, a, 0).max())
-            for s_, key in (("wp", "focal_region_diff"), ("ms", "ms_focal_region_diff")):
+            for s_, key in (("wp", "focal_region_diff"), ("ms", "ms_focal_region_diff"),
+                            ("bb", "bb_focal_region_diff")):
                 if s_ in m:
                     b = runs[s_]["p"] / runs[s_]["free"]
                     m[key] = float(np.linalg.norm(b[reg] - a[reg]) / np.linalg.norm(a[reg]))

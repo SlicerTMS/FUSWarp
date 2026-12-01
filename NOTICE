@@ -1,0 +1,58 @@
+FUSWarp
+Copyright 2026 FUSWarp Contributors (Lipeng Ning, Michael Young, Steve Pieper)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+FUSWarp is developed based on TMSWarp by Steve Pieper
+(https://github.com/pieper/TMSWarp), Copyright 2024 SlicerTMS Contributors,
+licensed under the Apache License, Version 2.0. FUSWarp builds on TMSWarp's
+approach of GPU simulation in NVIDIA Warp and follows its repository layout,
+packaging, tests and benchmarks structure.
+
+-------------------------------------------------------------------------------
+Third-party software used by the benchmarks (not included in this repository)
+
+- k-Wave (http://www.k-wave.org, https://github.com/ucl-bug/k-wave), LGPL-3.
+- mSOUND (https://github.com/m-SOUND/mSOUND), GPL-3; downloaded by
+  scripts/download_msound.sh and used unchanged.
+- BabelViscoFDTD (https://github.com/ProteusMRIgHIFU/BabelViscoFDTD),
+  Copyright (c) 2020 Samuel Pichardo, BSD 3-Clause; installed from PyPI and
+  used unchanged.
+- SimNIBS example head model "ernie" (https://simnibs.github.io), downloaded by
+  scripts/download_ernie.sh.
+
+-------------------------------------------------------------------------------
+benchmarks/babel_run.py reproduces BabelBrain's rule for rounding the number of
+time steps per period (TranscranialModeling/babel_integration/
+integration_templates/babel_integration_base.py), from BabelBrain
+(https://github.com/ProteusMRIgHIFU/BabelBrain), which carries this license:
+
+BSD 3-Clause License
+
+Copyright (c) 2022, Samuel Pichardo
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
